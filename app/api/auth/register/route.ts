@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { sendRegistrationConfirmationEmail } from '@/lib/email'
 import { isAllowedCountryCode } from '@/lib/countries'
+import { registrationGuard } from '@/lib/registrationGuard'
 
 function resolveRegistrationLocale(request: NextRequest): 'en' | 'ar' {
   const cookieLocale = request.cookies.get('user_locale')?.value
@@ -58,6 +59,9 @@ export async function POST(request: NextRequest) {
         // This is just for diagnostic purposes
       }
     }
+
+    const blocked = await registrationGuard(request)
+    if (blocked) return blocked
 
     const body = await request.json()
     const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : ''
