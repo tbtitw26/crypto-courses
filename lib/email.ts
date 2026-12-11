@@ -26,7 +26,7 @@ async function sendEmail(options: {
       ? `"${config.smtp.fromName}" <${config.smtp.from}>`
       : config.smtp.from || 'no-reply@example.com'
 
-  await resendClient.emails.send({
+  const result = await resendClient.emails.send({
     from,
     to: options.to,
     subject: options.subject,
@@ -39,6 +39,19 @@ async function sendEmail(options: {
       contentType: att.contentType || 'application/pdf',
     })),
   })
+
+  return { messageId: assertResendSent(result) }
+}
+
+/**
+ * Resend reports API errors (unverified domain, invalid recipient, rate limit...) in the result instead of throwing.
+ * Throw them, so a rejected email is never recorded as sent. Returns the Resend message id.
+ */
+function assertResendSent(result: { data: { id: string } | null; error: { message: string; name?: string } | null }): string {
+  if (result.error || !result.data?.id) {
+    throw new Error(`Resend rejected the email: ${result.error?.message ?? 'no message id returned'}`)
+  }
+  return result.data.id
 }
 
 export interface ContactEmailData {
@@ -1190,7 +1203,7 @@ ${translations.footer}
       text: textContent,
     })
 
-    return { messageId: result.data?.id }
+    return { messageId: assertResendSent(result) }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     console.error('[sendPdfReadyEmail] Failed to send email:', errorMessage)
@@ -1301,8 +1314,7 @@ ${footer}
   `.trim()
 
   try {
-    await sendEmail({ to: data.userEmail, subject: copy.subject, html: htmlContent, text: textContent })
-    return {}
+    return await sendEmail({ to: data.userEmail, subject: copy.subject, html: htmlContent, text: textContent })
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     console.error('[sendOrderStatusEmail] Failed to send email:', errorMessage)
