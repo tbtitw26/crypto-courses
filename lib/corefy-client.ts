@@ -337,8 +337,11 @@ export function verifyCorefyWebhookSignature(
   rawBody: string,
   signatureHeader?: string | null
 ): boolean {
-  const secret = config.corefy.webhookSecret?.trim()
-  if (!secret) {
+  const secrets = [config.corefy.webhookSecret?.trim(), config.corefy.apiKey?.trim()].filter(
+    (s): s is string => Boolean(s)
+  )
+
+  if (secrets.length === 0) {
     // If no secret configured, accept webhook (or configure secret in production)
     return true
   }
@@ -350,40 +353,43 @@ export function verifyCorefyWebhookSignature(
   const cleanSignature = signatureHeader.trim()
 
   try {
-    // Official Corefy callback signature: base64(sha1(secret + rawBody + secret, true))
-    const corefySha1Base64 = crypto
-      .createHash('sha1')
-      .update(secret)
-      .update(rawBody)
-      .update(secret)
-      .digest('base64')
-
-    const corefySha1Hex = crypto
-      .createHash('sha1')
-      .update(secret)
-      .update(rawBody)
-      .update(secret)
-      .digest('hex')
-
-    const sha256Hex = crypto.createHmac('sha256', secret).update(rawBody).digest('hex')
-    const sha256Base64 = crypto.createHmac('sha256', secret).update(rawBody).digest('base64')
-    const sha1Hex = crypto.createHmac('sha1', secret).update(rawBody).digest('hex')
-    const sha1Base64 = crypto.createHmac('sha1', secret).update(rawBody).digest('base64')
-
-    const candidates = [
-      corefySha1Base64,
-      corefySha1Hex,
-      sha256Hex,
-      sha256Base64,
-      sha1Hex,
-      sha1Base64,
-    ]
-
     const sigBuf = Buffer.from(cleanSignature)
-    for (const candidate of candidates) {
-      const candBuf = Buffer.from(candidate)
-      if (sigBuf.length === candBuf.length && crypto.timingSafeEqual(sigBuf, candBuf)) {
-        return true
+
+    for (const secret of secrets) {
+      // Official Corefy callback signature: base64(sha1(secret + rawBody + secret, true))
+      const corefySha1Base64 = crypto
+        .createHash('sha1')
+        .update(secret)
+        .update(rawBody)
+        .update(secret)
+        .digest('base64')
+
+      const corefySha1Hex = crypto
+        .createHash('sha1')
+        .update(secret)
+        .update(rawBody)
+        .update(secret)
+        .digest('hex')
+
+      const sha256Hex = crypto.createHmac('sha256', secret).update(rawBody).digest('hex')
+      const sha256Base64 = crypto.createHmac('sha256', secret).update(rawBody).digest('base64')
+      const sha1Hex = crypto.createHmac('sha1', secret).update(rawBody).digest('hex')
+      const sha1Base64 = crypto.createHmac('sha1', secret).update(rawBody).digest('base64')
+
+      const candidates = [
+        corefySha1Base64,
+        corefySha1Hex,
+        sha256Hex,
+        sha256Base64,
+        sha1Hex,
+        sha1Base64,
+      ]
+
+      for (const candidate of candidates) {
+        const candBuf = Buffer.from(candidate)
+        if (sigBuf.length === candBuf.length && crypto.timingSafeEqual(sigBuf, candBuf)) {
+          return true
+        }
       }
     }
 
