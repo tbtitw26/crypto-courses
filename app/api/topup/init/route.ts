@@ -31,9 +31,9 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
-    const requestOrigin = request.nextUrl.origin
-    const isLocalRequest = /localhost|127\.0\.0\.1|0\.0\.0\.0/i.test(requestOrigin)
-    const baseUrl = isLocalRequest ? requestOrigin : config.site.baseUrl || requestOrigin
+    // Behind a reverse proxy request.nextUrl.origin is https://localhost:3000, and the payment
+    // provider rejects localhost return/callback URLs, so use the configured public URL.
+    const baseUrl = config.site.baseUrl || request.nextUrl.origin
 
     const result = await createHostedTopupSession({
       userId,
