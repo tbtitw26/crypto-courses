@@ -776,11 +776,12 @@ export const generateAIStrategy = inngest.createFunction(
 
 /**
  * Watchdog to fail stuck jobs (processing too long)
- * Cron: every 5 minutes
+ * Cron: hourly
  */
 export const watchdogFailStuckJobs = inngest.createFunction(
   { id: "watchdog-fail-stuck-jobs" },
-  { cron: "*/5 * * * *" },
+  // Hourly is enough to catch stuck jobs; a 5-minute cron kept the serverless Postgres (Neon) from ever suspending.
+  { cron: "0 * * * *" },
   async ({ step }) => {
     const timeoutMinutes = Number(process.env.JOB_TIMEOUT_MINUTES ?? "20");
     const cutoff = new Date(Date.now() - timeoutMinutes * 60 * 1000);
