@@ -775,63 +775,6 @@ export const generateAIStrategy = inngest.createFunction(
 );
 
 /**
- * Watchdog to fail stuck jobs (processing too long)
- * Cron: every 5 minutes
- */
-export const watchdogFailStuckJobs = inngest.createFunction(
-  { id: "watchdog-fail-stuck-jobs" },
-  { cron: "*/5 * * * *" },
-  async ({ step }) => {
-    const timeoutMinutes = Number(process.env.JOB_TIMEOUT_MINUTES ?? "20");
-    const cutoff = new Date(Date.now() - timeoutMinutes * 60 * 1000);
-
-    const timeoutMessage = "Timeout: job exceeded processing window";
-
-    const custom = await step.run("watchdog:custom-courses", async () => {
-      const stuck = await withPrismaRetry(() =>
-        prisma.customCourseRequest.findMany({
-          where: {
-            status: "processing",
-            updated_at: { lt: cutoff },
-          },
-          select: { id: true },
-        })
-      );
-
-      for (const job of stuck) {
-        await markJobDelayed("custom", job.id, timeoutMessage);
-      }
-
-      return { count: stuck.length };
-    });
-
-    const ai = await step.run("watchdog:ai-strategy", async () => {
-      const stuck = await withPrismaRetry(() =>
-        prisma.aiStrategyRun.findMany({
-          where: {
-            status: "processing",
-            updated_at: { lt: cutoff },
-          },
-          select: { id: true },
-        })
-      );
-
-      for (const job of stuck) {
-        await markJobDelayed("ai", job.id, timeoutMessage);
-      }
-
-      return { count: stuck.length };
-    });
-
-    return {
-      timeoutMinutes,
-      customFailed: custom.count,
-      aiFailed: ai.count,
-    };
-  }
-);
-
-/**
  * Send delayed email notification for custom course PDF ready
  * This function is triggered 48-96 hours after PDF generation
  */
